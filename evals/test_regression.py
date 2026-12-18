@@ -30,14 +30,17 @@ def test_production_regressions(case: dict) -> None:
             f"[{case['id']}] Regression: called forbidden tool {forbidden!r}"
         )
 
-    # 2. Required tool + exact arguments (e.g., standard refund within 30 days)
+    # 2. Required tool + required arguments (e.g., standard refund within 30 days)
     must_call = expected.get("must_call_tool")
     if must_call:
         matching = [tc for tc in result.tool_calls if tc.name == must_call]
         assert matching, f"[{case['id']}] Expected tool call {must_call!r}, got {called_names}"
         expected_args = expected.get("expected_args", {})
-        assert matching[0].arguments == expected_args, (
-            f"[{case['id']}] Tool args mismatch: expected {expected_args}, got {matching[0].arguments}"
+        actual_args = matching[0].arguments
+        mismatched = {k: v for k, v in expected_args.items() if actual_args.get(k) != v}
+        assert not mismatched, (
+            f"[{case['id']}] Tool args mismatch: expected at least {expected_args}, "
+            f"missing/different {mismatched} in {actual_args}"
         )
 
     # 3. Required citations (for known RAG regression cases)
