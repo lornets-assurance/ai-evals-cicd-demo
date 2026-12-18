@@ -1,0 +1,32 @@
+name: PR Evals (Deterministic + Regression)
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "datasets/regression.jsonl"
+      - "evals/test_deterministic.py"
+      - "evals/test_regression.py"
+
+jobs:
+  pr-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Layer 1 — Deterministic checks (code assertions)
+        env:
+          EVAL_MODE: fixture # Switch to `live` + OPENAI_API_KEY secret for real model calls
+        run: pytest -v evals/test_deterministic.py
+
+      - name: Layer 2 — Regression evals (~100% must-pass production cases)
+        env:
+          EVAL_MODE: fixture
+        run: pytest -v evals/test_regression.py

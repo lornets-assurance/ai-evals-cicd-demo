@@ -1,0 +1,30 @@
+name: Nightly Capability Evals (Trend Tracking)
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # Daily at 03:00 UTC
+  workflow_dispatch:
+
+jobs:
+  capability-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Layer 3 — Capability evals (LLM-judged, non-blocking)
+        env:
+          EVAL_MODE: fixture # Switch to `live` + OPENAI_API_KEY secret in prod
+        run: python -m evals.run_capability
+
+      - name: Upload nightly report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: capability-eval-report
+          path: capability_report.json
