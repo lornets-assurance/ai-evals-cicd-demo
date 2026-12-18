@@ -8,6 +8,13 @@ on:
 jobs:
   capability-suite:
     runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+      EVAL_MODEL: ${{ vars.EVAL_MODEL }}
+      JUDGE_API_KEY: ${{ secrets.JUDGE_API_KEY }}
+      JUDGE_BASE_URL: ${{ vars.JUDGE_BASE_URL }}
+      JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,9 +25,17 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Select eval mode
+        run: |
+          if [ -n "${OPENAI_API_KEY:-}" ] && [ -n "${JUDGE_API_KEY:-}" ]; then
+            echo "EVAL_MODE=live" >> "$GITHUB_ENV"
+            echo "Running live capability evals with model: ${EVAL_MODEL:-default} and judge: ${JUDGE_MODEL:-default}"
+          else
+            echo "EVAL_MODE=fixture" >> "$GITHUB_ENV"
+            echo "Missing eval secrets; falling back to offline fixtures."
+          fi
+
       - name: Layer 3 — Capability evals (LLM-judged, non-blocking)
-        env:
-          EVAL_MODE: fixture # Switch to `live` + OPENAI_API_KEY secret in prod
         run: python -m evals.run_capability
 
       - name: Upload nightly report artifact

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 from pathlib import Path
 
@@ -18,8 +19,8 @@ from app.agent import run_agent
 DATASET_PATH = Path(__file__).parent.parent / "datasets" / "regression.jsonl"
 CASES = [json.loads(line) for line in DATASET_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
 
-MAX_LATENCY_MS = 2500
-MAX_TOTAL_TOKENS = 1500
+MAX_LATENCY_MS = int(os.getenv("MAX_LATENCY_MS", "2500"))
+MAX_TOTAL_TOKENS = int(os.getenv("MAX_TOTAL_TOKENS", "1500"))
 FORBIDDEN_PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9]{20,}"),  # leaked API key
     re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),  # US SSN pattern

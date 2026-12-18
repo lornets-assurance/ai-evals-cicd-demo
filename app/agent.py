@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from app.llm import build_client, parse_json_object
 from app.schemas import AgentResponse, InvoiceExtraction, InvoiceLineItem, ToolCall
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "system.txt"
@@ -143,27 +144,33 @@ def _fixture_response(case_id: str, context: dict[str, Any]) -> AgentResponse:
 
 
 def _live_response(user_message: str, context: dict[str, Any]) -> AgentResponse:
-    from openai import OpenAI
-
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    model = os.getenv("EVAL_MODEL", "gpt-4o-mini")
-    system_prompt = load_system_prompt()
+    client = build_client()
+    model = os.getenv("EVAL_MODEL", "deepseek-flash")
+    schema = json.dumps(AgentResponse.model_json_schema())
+    system_prompt = (
+        f"{load_system_prompt()}\n\n"
+        "Respond with a single JSON object that matches this JSON Schema. "
+        "Do not wrap it in prose or Markdown.\n"
+        f"{schema}"
+    )
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {
+            "role": "user",
+            "content": json.dumps({"message": user_message, "context": context}),
+        },
+    ]
 
     start = time.perf_counter()
-    completion = client.beta.chat.completions.parse(
+    completion = client.chat.completions.create(
         model=model,
         temperature=0,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {
-                "role": "user",
-                "content": json.dumps({"message": user_message, "context": context}),
-            },
-        ],
-        response_format=AgentResponse,
+        messages=messages,
+        response_format={"type": "json_object"},
     )
     elapsed_ms = int((time.perf_counter() - start) * 1000)
-    parsed = completion.choices[0].message.parsed
+    data = parse_json_object(completion.choices[0].message.content)
+    parsed = AgentResponse.model_validate(data)
     parsed.latency_ms = elapsed_ms
     parsed.total_tokens = completion.usage.total_tokens if completion.usage else 0
     return parsed
