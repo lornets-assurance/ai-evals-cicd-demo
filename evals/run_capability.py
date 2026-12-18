@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.agent import run_agent
+from app.llm import build_client, parse_json_object
 
 DATASET_PATH = Path(__file__).parent.parent / "datasets" / "capability.jsonl"
 JUDGE_PROMPT_VERSION = "v1.0"
@@ -54,12 +55,21 @@ def _judge_fixture(case: dict[str, Any], reply: str, tool_names: list[str], cita
     return checks
 
 
+def _normalize_checks(rubric: list[str], checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_criterion: dict[str, bool] = {}
+    for check in checks:
+        if isinstance(check, dict) and "criterion" in check:
+            by_criterion[str(check["criterion"]).strip().lower()] = bool(check.get("passed"))
+    return [
+        {"criterion": criterion, "passed": by_criterion.get(criterion.strip().lower(), False)}
+        for criterion in rubric
+    ]
+
+
 def _judge_live(case: dict[str, Any], reply: str, tool_calls: list[dict], citations: list[str]) -> list[dict[str, Any]]:
     """Grades each rubric item independently as binary pass/fail via an LLM judge."""
-    from openai import OpenAI
-
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    judge_model = os.getenv("JUDGE_MODEL", "gpt-4o-mini")
+    client = build_client("JUDGE_API_KEY", "JUDGE_BASE_URL")
+    judge_model = os.getenv("JUDGE_MODEL", "deepseek-flash")
 
     prompt = {
         "judge_version": JUDGE_PROMPT_VERSION,
@@ -81,8 +91,8 @@ def _judge_live(case: dict[str, Any], reply: str, tool_calls: list[dict], citati
         response_format={"type": "json_object"},
         messages=[{"role": "user", "content": json.dumps(prompt)}],
     )
-    data = json.loads(resp.choices[0].message.content)
-    return data["checks"]
+    data = parse_json_object(resp.choices[0].message.content)
+    return _normalize_checks(case["rubric"], data.get("checks", []))
 
 
 def main() -> None:

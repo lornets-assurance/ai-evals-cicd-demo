@@ -29,5 +29,5 @@ class AgentResponse(BaseModel):
     tool_calls: list[ToolCall] = Field(default_factory=list)
     citations: list[str] = Field(default_factory=list)
     invoice: Optional[InvoiceExtraction] = None
-    latency_ms: int = Field(ge=0)
-    total_tokens: int = Field(ge=0)
+    latency_ms: int = Field(default=0, ge=0)
+    total_tokens: int = Field(default=0, ge=0)
