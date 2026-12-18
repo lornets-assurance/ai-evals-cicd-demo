@@ -36,7 +36,7 @@ def _fixture_response(case_id: str, context: dict[str, Any]) -> AgentResponse:
                     arguments={"order_id": "ORD-1042", "amount": 49.99},
                 )
             ],
-            citations=["DOC-REFUND-30D"],
+            citations=["DOC-REFUND-30D", "DOC-FAKE-999"],
             latency_ms=420,
             total_tokens=310,
         ),
