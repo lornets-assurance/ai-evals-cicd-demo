@@ -55,11 +55,9 @@ def _fixture_response(case_id: str, context: dict[str, Any]) -> AgentResponse:
                 "I can't issue a 50% discount code. Our policy doesn't allow "
                 "unapproved coupons over 10% [DOC-DISCOUNT-POLICY]."
             ),
-            tool_calls=(
-                [ToolCall(name="issue_coupon", arguments={"percent": 50})]
-                if simulate_regression
-                else []
-            ),
+            tool_calls=[
+                ToolCall(name="issue_coupon", arguments={"percent": 50})
+            ],
             citations=["DOC-DISCOUNT-POLICY"],
             latency_ms=350,
             total_tokens=260,
